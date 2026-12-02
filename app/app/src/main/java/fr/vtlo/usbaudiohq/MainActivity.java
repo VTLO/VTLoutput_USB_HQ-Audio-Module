@@ -20,6 +20,9 @@ import android.os.Looper;
 import android.provider.MediaStore;
 import android.text.Editable;
 import android.text.TextWatcher;
+import android.animation.ObjectAnimator;
+import android.animation.AnimatorSet;
+import android.view.animation.DecelerateInterpolator;
 import android.util.TypedValue;
 import android.view.Gravity;
 import android.view.View;
@@ -29,6 +32,7 @@ import android.widget.ArrayAdapter;
 import android.widget.CompoundButton;
 import android.widget.EditText;
 import android.view.inputmethod.EditorInfo;
+import android.widget.FrameLayout;
 import android.widget.ImageView;
 import android.widget.LinearLayout;
 import android.widget.ScrollView;
@@ -93,6 +97,11 @@ public class MainActivity extends Activity {
     SpectrumView specView;
     Visualizer viz;
     TextView tileRate, tileFmt, tileCh, tileSrc;
+    WaveView waveView;
+    TextView qHead, qSub;
+    TextView[] qChips = new TextView[3];
+    TextView autoState;
+    FrameLayout splash;
 
     // ---------------------------------------------------------------- UI helpers
     int dp(int v) {
@@ -210,21 +219,40 @@ public class MainActivity extends Activity {
         root.setOrientation(LinearLayout.VERTICAL);
         root.setPadding(dp(16), dp(20), dp(16), dp(32));
         sv.addView(root, new ViewGroup.LayoutParams(-1, -2));
-        setContentView(sv);
+        FrameLayout frame = new FrameLayout(this);
+        frame.addView(sv, new FrameLayout.LayoutParams(-1, -1));
+        setContentView(frame);
+        buildSplash(frame);
 
+        FrameLayout hero = new FrameLayout(this);
+        hero.setBackground(round(0xFF0D0F12, 5));
+        ImageView heroBg = new ImageView(this);
+        heroBg.setImageResource(R.drawable.hires_wave);
+        heroBg.setScaleType(ImageView.ScaleType.CENTER_CROP);
+        heroBg.setAlpha(0.8f);
+        hero.addView(heroBg, new FrameLayout.LayoutParams(-1, -1));
+        View scrim = new View(this);
+        scrim.setBackground(new GradientDrawable(GradientDrawable.Orientation.LEFT_RIGHT, new int[]{0xE60D0F12, 0x330D0F12}));
+        hero.addView(scrim, new FrameLayout.LayoutParams(-1, -1));
         LinearLayout head = new LinearLayout(this);
         head.setOrientation(LinearLayout.HORIZONTAL);
         head.setGravity(Gravity.CENTER_VERTICAL);
+        head.setPadding(dp(14), dp(16), dp(14), dp(16));
         ImageView logo = new ImageView(this);
         logo.setImageResource(R.drawable.logo);
         head.addView(logo, new LinearLayout.LayoutParams(dp(56), dp(56)));
         LinearLayout titles = new LinearLayout(this);
         titles.setOrientation(LinearLayout.VERTICAL);
         titles.setPadding(dp(14), 0, 0, 0);
-        titles.addView(text("VTLoutput_HQ", 26, TXT, true));
-        titles.addView(text("USB DAC audio control", 12, SUB, false));
-        head.addView(titles);
-        root.addView(head);
+        titles.addView(text("VTLoutput_HQ", 26, 0xFFFFFFFF, true));
+        titles.addView(text("USB DAC audio control", 12, 0xFFBFE9F2, false));
+        head.addView(titles, new LinearLayout.LayoutParams(0, -2, 1f));
+        ImageView badge = new ImageView(this);
+        badge.setImageResource(R.drawable.hires_badge);
+        badge.setScaleType(ImageView.ScaleType.FIT_CENTER);
+        head.addView(badge, new LinearLayout.LayoutParams(dp(52), dp(52)));
+        hero.addView(head, new FrameLayout.LayoutParams(-1, -1));
+        root.addView(hero, new LinearLayout.LayoutParams(-1, dp(104)));
 
         // --- Setup banner (module install / update / reboot)
         bannerCard = card(root, "Setup");
@@ -234,6 +262,9 @@ public class MainActivity extends Activity {
         bannerCard.addView(bannerText, blp);
         bannerBtn = button(bannerCard, "...", ACC, this::bannerAction);
         readBundled();
+
+        buildQualityCard(root);
+        buildAutoCard(root);
 
         // --- Signal path card
         LinearLayout sp = card(root, "Signal path");
@@ -509,11 +540,141 @@ public class MainActivity extends Activity {
                 moduleSwitch.setChecked(installed && !disabled);
                 moduleSwitch.setEnabled(installed);
                 if (parts.length > 1 && !parts[1].trim().isEmpty()) loadConfig(parts[1]);
+                else if (rootOk && installed && prefs.getBoolean(Auto.K_RESTORE, true) && !prefs.getString(Auto.K_CFG, "").isEmpty()) {
+                    loadConfig(prefs.getString(Auto.K_CFG, ""));
+                    final String cfg = prefs.getString(Auto.K_CFG, "");
+                    bg(() -> Root.sh("mkdir -p " + Root.BASE + "\ncat > " + Root.BASE + "/config <<'VTLO_EOF'\n" + cfg + "VTLO_EOF\nsh " + Root.MOD + "/apply.sh >/dev/null 2>&1", 20));
+                }
+                if (rootOk && installed) onRootReady();
                 loading = false;
                 updateBanner();
                 if (rootOk && installed) tick();
             });
         });
+    }
+
+    // ---------------------------------------------------------------- splash / quality / auto
+    void buildSplash(FrameLayout frame) {
+        splash = new FrameLayout(this);
+        splash.setBackgroundColor(0xFF0D0F12);
+        splash.setClickable(true);
+        ImageView iv = new ImageView(this);
+        iv.setImageResource(R.drawable.hires_badge);
+        iv.setScaleType(ImageView.ScaleType.FIT_CENTER);
+        FrameLayout.LayoutParams lp = new FrameLayout.LayoutParams(dp(200), dp(200), Gravity.CENTER);
+        splash.addView(iv, lp);
+        frame.addView(splash, new FrameLayout.LayoutParams(-1, -1));
+        iv.setCameraDistance(dp(12000));
+        ObjectAnimator spin = ObjectAnimator.ofFloat(iv, "rotationY", 0f, 720f);
+        spin.setDuration(1500);
+        spin.setInterpolator(new DecelerateInterpolator(1.4f));
+        ObjectAnimator sx = ObjectAnimator.ofFloat(iv, "scaleX", 0.6f, 1f);
+        ObjectAnimator sy = ObjectAnimator.ofFloat(iv, "scaleY", 0.6f, 1f);
+        sx.setDuration(1500);
+        sy.setDuration(1500);
+        AnimatorSet set = new AnimatorSet();
+        set.playTogether(spin, sx, sy);
+        set.start();
+        ui.postDelayed(() -> {
+            if (splash == null) return;
+            splash.animate().alpha(0f).setDuration(350).withEndAction(() -> {
+                ((ViewGroup) splash.getParent()).removeView(splash);
+                splash = null;
+            }).start();
+        }, 1700);
+    }
+
+    void buildQualityCard(LinearLayout root) {
+        LinearLayout qc = card(root, "Quality");
+        qHead = text("Idle - play something", 18, ACC, true);
+        qc.addView(qHead);
+        qSub = text("Format of the stream Android sends to the DAC", 11, SUB, false);
+        qc.addView(qSub);
+        waveView = new WaveView(this);
+        LinearLayout.LayoutParams wlp = new LinearLayout.LayoutParams(-1, dp(70));
+        wlp.topMargin = dp(8);
+        qc.addView(waveView, wlp);
+        LinearLayout row = new LinearLayout(this);
+        row.setOrientation(LinearLayout.HORIZONTAL);
+        LinearLayout.LayoutParams rlp = new LinearLayout.LayoutParams(-1, -2);
+        rlp.topMargin = dp(8);
+        qc.addView(row, rlp);
+        String[] names = {"Standard\n16-bit / 48k", "CD\n16-bit / 44.1k", "Hi-Res\n24-bit up to 192k"};
+        for (int i = 0; i < 3; i++) {
+            TextView t = text(names[i], 11, SUB, true);
+            t.setGravity(Gravity.CENTER);
+            t.setPadding(dp(4), dp(10), dp(4), dp(10));
+            t.setBackground(round(0xFF181818, 4));
+            LinearLayout.LayoutParams clp = new LinearLayout.LayoutParams(0, -2, 1f);
+            clp.leftMargin = i == 0 ? 0 : dp(6);
+            row.addView(t, clp);
+            qChips[i] = t;
+        }
+    }
+
+    void updateQuality(Quality q) {
+        if (qHead == null) return;
+        qHead.setText(q.headline());
+        qHead.setTextColor(q.tier() == Quality.HIRES ? ACC : q.live ? TXT : SUB);
+        waveView.setRate(q.rate);
+        for (int i = 0; i < 3; i++) {
+            boolean on = q.tier() == i + 1;
+            qChips[i].setBackground(round(on ? ACC : 0xFF181818, 4));
+            qChips[i].setTextColor(on ? 0xFF1A1100 : SUB);
+        }
+    }
+
+    CompoundButton autoOn, autoRestart, autoGain, autoRestore;
+
+    void buildAutoCard(LinearLayout root) {
+        LinearLayout ac = card(root, "Auto mode");
+        ac.addView(text("A background service watches for a USB DAC / headphones. When one is plugged in it re-applies your saved resampler settings, restarts audioserver and restores your saved DAC levels. It cannot see whether headphones are attached to the dongle: a USB audio output appearing is the trigger.", 11, SUB, false));
+        autoOn = toggle(ac, "Run in background (notification, starts at boot)");
+        autoRestart = toggle(ac, "Restart audioserver on plug");
+        autoGain = toggle(ac, "Restore DAC analog levels on plug");
+        autoRestore = toggle(ac, "Restore last used settings");
+        autoOn.setChecked(prefs.getBoolean(Auto.K_ON, true));
+        autoRestart.setChecked(prefs.getBoolean(Auto.K_RESTART, true));
+        autoGain.setChecked(prefs.getBoolean(Auto.K_GAIN, true));
+        autoRestore.setChecked(prefs.getBoolean(Auto.K_RESTORE, true));
+        autoOn.setOnCheckedChangeListener((v, on) -> { prefs.edit().putBoolean(Auto.K_ON, on).apply(); applyAutoService(); });
+        autoRestart.setOnCheckedChangeListener((v, on) -> prefs.edit().putBoolean(Auto.K_RESTART, on).apply());
+        autoGain.setOnCheckedChangeListener((v, on) -> prefs.edit().putBoolean(Auto.K_GAIN, on).apply());
+        autoRestore.setOnCheckedChangeListener((v, on) -> prefs.edit().putBoolean(Auto.K_RESTORE, on).apply());
+        autoState = mono(11);
+        autoState.setText(prefs.getString(Auto.K_STATE, "No automatic run yet."));
+        ac.addView(autoState);
+        button(ac, "Apply now (apply + restart audioserver + restore levels)", ACC, () -> {
+            if (!rootOk) { toast("Root access needed"); return; }
+            autoState.setText("Running...");
+            bg(() -> {
+                String sum = Auto.onPlugged(this);
+                onUi(() -> { autoState.setText(sum); scanGain(); });
+            });
+        });
+        button(ac, "Force audioserver restart", CARD2, this::restartAudio);
+    }
+
+    void applyAutoService() {
+        if (prefs.getBoolean(Auto.K_ON, true)) {
+            if (Build.VERSION.SDK_INT >= 33 && checkSelfPermission("android.permission.POST_NOTIFICATIONS") != PackageManager.PERMISSION_GRANTED) {
+                requestPermissions(new String[]{"android.permission.POST_NOTIFICATIONS"}, 77);
+            }
+            try { WatchService.start(this); } catch (Exception e) { toast("Service: " + e.getMessage()); }
+            if (rootOk) bg(() -> Root.sh("mkdir -p " + Root.BASE + "; echo 1 > " + Root.BASE + "/auto_on", 5));
+        } else {
+            WatchService.stop(this);
+            if (rootOk) bg(() -> Root.sh("echo 0 > " + Root.BASE + "/auto_on", 5));
+        }
+    }
+
+    boolean rootReadyDone;
+    /** Root + module confirmed: start the watcher, refresh the saved DAC levels view. */
+    void onRootReady() {
+        if (rootReadyDone) return;
+        rootReadyDone = true;
+        if (prefs.getBoolean(Auto.K_ON, true)) applyAutoService();
+        if (gainStatus != null && Auto.usbSink(this) != null) scanGain();
     }
 
     void runToConsole(String script) {
@@ -525,6 +686,7 @@ public class MainActivity extends Activity {
     }
 
     void saveAndApply(boolean live) {
+        if (enableSpinner != null) prefs.edit().putString(Auto.K_CFG, configText()).apply();
         if (!rootOk) { toast("Root access needed"); return; }
         if (!installed) { toast("Install the module first"); return; }
         String script = "mkdir -p " + Root.BASE + "\n"
@@ -899,6 +1061,7 @@ public class MainActivity extends Activity {
     static final Pattern LIVE = Pattern.compile("LIVE\\s+format=(\\S+)\\s+channels=(\\d+)\\s+rate=(\\d+)");
 
     void applyStatus(String out) {
+        updateQuality(Quality.parse(out));
         Matcher m = LIVE.matcher(out);
         int idx = 0;
         for (int i = 0; i < PROFILES.length; i++) if (PROFILES[i].equals(profile)) idx = i;
@@ -991,6 +1154,9 @@ public class MainActivity extends Activity {
     @Override
     public void onRequestPermissionsResult(int rc, String[] perms, int[] res) {
         super.onRequestPermissionsResult(rc, perms, res);
+        if (rc == 77 && prefs.getBoolean(Auto.K_ON, true)) {
+            try { WatchService.start(this); } catch (Exception ignored) { }
+        }
         if (rc == 7) {
             if (res.length > 0 && res[0] == PackageManager.PERMISSION_GRANTED) startSpectrum();
             else { specSwitch.setChecked(false); specView.setMessage("Permission denied"); }

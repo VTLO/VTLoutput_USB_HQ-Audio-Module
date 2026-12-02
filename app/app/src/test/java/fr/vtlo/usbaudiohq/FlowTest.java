@@ -35,7 +35,7 @@ public class FlowTest {
         a.rootOk = true; a.installed = true; a.installedCode = 1; a.updateBanner(); assertEquals(3, a.bannerState);
         a.installedCode = a.bundledCode; a.updateBanner(); assertEquals(0, a.bannerState);
         a.pendingReboot = true; a.updateBanner(); assertEquals(4, a.bannerState);
-        assertEquals("v1.6", a.bundledVer);
+        assertEquals("v1.7", a.bundledVer);
     }
 
     @Test

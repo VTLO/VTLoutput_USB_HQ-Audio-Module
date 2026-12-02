@@ -10,3 +10,11 @@ for k in ro.audio.resampler.psd.enable_at_samplerate ro.audio.resampler.psd.stop
   v="$(getprop "$k")"
   echo "$(date '+%F %T') boot: $k=${v:-<unset>}" >> "$LOG"
 done
+
+# Auto mode: start the companion app's watcher service (root can do it even if the app was never opened).
+# Disabled from the app by writing 0 to $BASE/auto_on.
+if [ "$(cat "$BASE/auto_on" 2>/dev/null)" != 0 ] && pm path fr.vtlo.usbaudiohq >/dev/null 2>&1; then
+  pm grant fr.vtlo.usbaudiohq android.permission.POST_NOTIFICATIONS >/dev/null 2>&1
+  am start-foreground-service -n fr.vtlo.usbaudiohq/.WatchService >> "$LOG" 2>&1 \
+    && echo "$(date '+%F %T') auto mode: watcher started" >> "$LOG"
+fi

@@ -8,11 +8,11 @@ High-quality USB-C audio on rooted Android: a Magisk module, a companion app (**
 
 ## Contents
 - `module/` - Magisk module `vtlo_usb_audio_hq` (v1.1): persistent high-precision Android resampler settings (properties only, nothing in /system is modified). See `module/README.md`.
-- `app/` - VTLoutput_HQ Android app (v1.6, pure Java, Ableton-style device UI): module installer, resampler profiles with filter-response graph and rotary knobs, live USB signal path, spectrum (beta), USB DAC hardware gain control (ALSA mixer, root) and an automatic output-impedance readout. The module zip is bundled in `app/app/src/main/assets/module.zip`.
+- `app/` - VTLoutput_HQ Android app (v1.7, pure Java, Ableton-style device UI): module installer, resampler profiles with filter-response graph and rotary knobs, live USB signal path, spectrum (beta), USB DAC hardware gain control (ALSA mixer, root), an automatic output-impedance readout, and an auto mode (background service + persistent notification that re-applies the saved settings, restarts audioserver and restores DAC levels when a USB DAC is plugged). The module zip is bundled in `app/app/src/main/assets/module.zip`.
 - `installer/` - overlay files used to build the all-in-one Magisk zip (module + app); the ready zip is in `releases/`.
 - `tools/` - `vtlo-alsactl`: tiny static aarch64 ALSA mixer tool (C source + binary) used by the app for the DAC hardware gain.
 - `termux-usbaudio.sh` - Termux all-in-one playback script.
-- `releases/` - `VTLO_USB_Audio_HQ_Installer_v1.6.zip` (flash in Magisk: module + app), `VTLoutput_HQ_v1.6.apk`, `vtlo_usb_audio_hq_v1.6.zip`.
+- `releases/` - `VTLO_USB_Audio_HQ_Installer_v1.7.zip` (flash in Magisk: module + app), `VTLoutput_HQ_v1.7.apk`, `vtlo_usb_audio_hq_v1.7.zip`.
 
 ## Build the app
 ```
