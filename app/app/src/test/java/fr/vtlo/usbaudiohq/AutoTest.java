@@ -73,5 +73,7 @@ public class AutoTest {
         android.app.Notification n = s.build();
         assertNotNull(n);
         assertTrue((n.flags & android.app.Notification.FLAG_ONGOING_EVENT) != 0);
+        assertNull(n.actions);          // no button that could re-run everything by a misclick
+        assertNotNull(n.deleteIntent);  // swiped away -> service re-posts it without re-running
     }
 }

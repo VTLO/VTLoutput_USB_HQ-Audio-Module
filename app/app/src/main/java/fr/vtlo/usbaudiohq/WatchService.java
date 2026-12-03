@@ -23,7 +23,7 @@ import java.util.concurrent.Executors;
 
 /** Foreground service: waits for a USB DAC, applies the saved settings, restarts audioserver, restores DAC levels. */
 public class WatchService extends Service {
-    static final String CH = "vtlo_watch", ACT_RUN = "fr.vtlo.usbaudiohq.RUN", ACT_STOP = "fr.vtlo.usbaudiohq.STOP";
+    static final String CH = "vtlo_watch", ACT_RUN = "fr.vtlo.usbaudiohq.RUN", ACT_STOP = "fr.vtlo.usbaudiohq.STOP", ACT_REPOST = "fr.vtlo.usbaudiohq.REPOST";
     static final int ID = 7;
     static final long DEBOUNCE_MS = 2000, COOLDOWN_MS = 60000, POLL_MS = 4000;
 
@@ -82,10 +82,23 @@ public class WatchService extends Service {
         am.unregisterAudioDeviceCallback(cb);
         am.registerAudioDeviceCallback(cb, h);
         if (ACT_RUN.equals(a)) trigger(true);
+        else if (ACT_REPOST.equals(a)) { lastKey = ""; refresh(); }
         else onDacChanged();
         h.removeCallbacks(poll);
         h.postDelayed(poll, POLL_MS);
         return START_STICKY;
+    }
+
+    /** One automatic run per DAC connection (device id) and per boot: restarts of the service/app never re-run it. */
+    boolean alreadyHandled(AudioDeviceInfo d) {
+        int boot = android.provider.Settings.Global.getInt(getContentResolver(), "boot_count", 0);
+        String key = d.getId() + "@" + boot;
+        return key.equals(Auto.prefs(this).getString("auto_handled", ""));
+    }
+
+    void markHandled(AudioDeviceInfo d) {
+        int boot = android.provider.Settings.Global.getInt(getContentResolver(), "boot_count", 0);
+        Auto.prefs(this).edit().putString("auto_handled", d.getId() + "@" + boot).apply();
     }
 
     void onDacChanged() {
@@ -97,6 +110,12 @@ public class WatchService extends Service {
             refresh();
             return;
         }
+        if (alreadyHandled(d)) {
+            lastAction = Auto.prefs(this).getString(Auto.K_STATE, "DAC connected");
+            refresh();
+            return;
+        }
+        markHandled(d);
         lastAction = "DAC detected: " + dacName;
         refresh();
         trigger(false);
@@ -116,6 +135,7 @@ public class WatchService extends Service {
                 String s;
                 try { s = Auto.onPlugged(this); } catch (Exception e) { s = "Failed: " + e.getMessage(); }
                 final String fs = s;
+                if (fs.startsWith("No root")) Auto.prefs(this).edit().remove("auto_handled").apply(); // retry on next event
                 // the restart makes the audio stack re-announce devices: make sure it doesn't re-trigger
                 lastRun = System.currentTimeMillis();
                 running = false;
@@ -190,8 +210,7 @@ public class WatchService extends Service {
                 .setStyle(new Notification.DecoratedCustomViewStyle())
                 .setCustomContentView(small)
                 .setCustomBigContentView(big)
-                .addAction(new Notification.Action.Builder(null, "Apply + restart", act(ACT_RUN, 1)).build())
-                .addAction(new Notification.Action.Builder(null, "Stop", act(ACT_STOP, 2)).build());
+                .setDeleteIntent(act(ACT_REPOST, 3));
         if (Build.VERSION.SDK_INT >= 31) b.setForegroundServiceBehavior(Notification.FOREGROUND_SERVICE_IMMEDIATE);
         return b.build();
     }
