@@ -7,12 +7,14 @@
 High-quality USB-C audio on rooted Android: a Magisk module, a companion app (**VTLoutput_HQ**) and a Termux toolkit.
 
 ## Contents
-- `module/` - Magisk module `vtlo_usb_audio_hq` (v1.1): persistent high-precision Android resampler settings (properties only, nothing in /system is modified). See `module/README.md`.
-- `app/` - VTLoutput_HQ Android app (v1.7.1, pure Java, Ableton-style device UI): module installer, resampler profiles with filter-response graph and rotary knobs, live USB signal path, spectrum (beta), USB DAC hardware gain control (ALSA mixer, root), an automatic output-impedance readout, and an auto mode (background service + persistent notification that re-applies the saved settings, restarts audioserver and restores DAC levels when a USB DAC is plugged). The module zip is bundled in `app/app/src/main/assets/module.zip`.
+- `module/` - Magisk module `vtlo_usb_audio_hq` (v2.0): one "apply all" script - best Android resampler (stopband 194 dB, half-length 520, quality 7), audioserver restart, ALSA analog gain forced to maximum on the USB DAC, output-impedance report, and persistence (boot + re-plug watcher). Properties only; nothing in /system is modified. Includes `vtlo-alsactl`.
+- `app/` - VTLoutput_HQ Android app (v2.0, pure Java): a single **Apply all** switch with a detailed report. No service, no notification. The module zip is bundled in `app/app/src/main/assets/module.zip`.
 - `installer/` - overlay files used to build the all-in-one Magisk zip (module + app); the ready zip is in `releases/`.
-- `tools/` - `vtlo-alsactl`: tiny static aarch64 ALSA mixer tool (C source + binary) used by the app for the DAC hardware gain.
+- `tools/` - `vtlo-alsactl`: tiny static aarch64 ALSA mixer tool (C source + binary).
 - `termux-usbaudio.sh` - Termux all-in-one playback script.
-- `releases/` - `VTLO_USB_Audio_HQ_Installer_v1.7.1.zip` (flash in Magisk: module + app), `VTLoutput_HQ_v1.7.1.apk`, `vtlo_usb_audio_hq_v1.7.zip`.
+- `releases/` - `VTLO_USB_Audio_HQ_Installer_v2.0.zip` (flash in Magisk: module + app), `VTLoutput_HQ_v2.0.apk`, `vtlo_usb_audio_hq_v2.0.zip`.
+
+Notes: the headphone impedance cannot be read over USB-C, so the report gives results for common loads from the DAC's source impedance. Analog gain at maximum is loud: lower the Android volume before wearing headphones.
 
 ## Build the app
 ```

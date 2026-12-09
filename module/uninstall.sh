@@ -1,3 +1,3 @@
 #!/system/bin/sh
-# Props live only in RAM and vanish on the next reboot; just remove our data dir.
+sh /data/adb/modules/vtlo_usb_audio_hq/watch.sh stop 2>/dev/null
 rm -rf /data/adb/vtlo_usbaudio

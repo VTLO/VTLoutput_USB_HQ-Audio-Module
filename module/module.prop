@@ -1,6 +1,6 @@
 id=vtlo_usb_audio_hq
 name=USB Audio HQ (VTLO)
-version=v1.7
-versionCode=7
+version=v2.0
+versionCode=20
 author=VTLO
-description=Persistent high-precision Android resampler for Deezer/any app through a USB DAC, plus a live USB stream status tool. Props only - no system file is modified.
+description=All-in-one USB-C DAC audio: best Android resampler, ALSA analog gain forced to maximum, automatic output-impedance report, persistent across reboots and re-plugs once applied from the VTLoutput_HQ app.
